@@ -56,10 +56,13 @@ class GetPaymentOptionsRequest extends AbstractRequest
             if (false === empty($body->getMaturityList())) {
                 $queryParameters[] = 'InstallmentCount.List=' . urlencode($body->getMaturityList());
             }
-            if (false === empty($body->getMaturityRangeMin()) || false === empty($body->getMaturityRangeStep()) || false === empty($body->getMaturityRangeMax())) {
-                $queryParameters[] = 'InstallmentCount.Range.Min=' . (empty($body->getMaturityRangeMin()) ? 24 : $body->getMaturityRangeMin());
-                $queryParameters[] = 'InstallmentCount.Range.Step=' . (empty($body->getMaturityRangeStep()) ? 1 : $body->getMaturityRangeStep());
-                $queryParameters[] = 'InstallmentCount.Range.Max=' . (empty($body->getMaturityRangeMax()) ? 48 : $body->getMaturityRangeMax());
+            $rangeMin = $body->getMaturityRangeMin();
+            $rangeStep = $body->getMaturityRangeStep();
+            $rangeMax = $body->getMaturityRangeMax();
+            if (false === empty($rangeMin) || false === empty($rangeStep) || false === empty($rangeMax)) {
+                $queryParameters[] = 'InstallmentCount.Range.Min=' . (empty($rangeMin) ? 24 : $rangeMin);
+                $queryParameters[] = 'InstallmentCount.Range.Step=' . (empty($rangeStep) ? 1 : $rangeStep);
+                $queryParameters[] = 'InstallmentCount.Range.Max=' . (empty($rangeMax) ? 48 : $rangeMax);
             }
 
             $queryParameters = implode('&', $queryParameters);

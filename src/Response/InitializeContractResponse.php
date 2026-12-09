@@ -30,6 +30,12 @@ class InitializeContractResponse extends AbstractResponse
      */
     public function getModel()
     {
+        // Status first: an error with an empty body must not look like an empty success
+        $error = $this->getErrorModel();
+        if ($error !== false) {
+            return $error;
+        }
+
         $content = (string) $this->stream;
         if (empty($content) === true) {
             return new ArrayCollection();
@@ -42,10 +48,6 @@ class InitializeContractResponse extends AbstractResponse
         }
         if (empty($output) === true) {
             return new ArrayCollection();
-        }
-
-        if ($this->getStatusCode() < 200 || $this->getStatusCode() > 299) {
-            return (new Error())->hydrate($output);
         }
 
         return new ArrayCollection($output);

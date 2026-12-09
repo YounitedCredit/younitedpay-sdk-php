@@ -56,7 +56,8 @@ class BasketDescription extends AbstractModel implements JsonSerializable
         foreach ($items as $item) {
             if (($item instanceof BasketDescriptionItem) === false) {
                 throw new InvalidArgumentException(
-                    'Element of Items must be an instance of ' . BasketDescriptionItem::class . ' but ' . get_class($item) . ' is given.'
+                    'Element of Items must be an instance of ' . BasketDescriptionItem::class . ' but '
+                        . get_class($item) . ' is given.'
                 );
             }
         }

@@ -42,9 +42,40 @@ class Client
     private $clientId;
 
     /**
-     * @var string
+     * May be false or null when the integration configuration is not set
+     *
+     * @var string|false|null
      */
     private $clientSecret;
+
+    /**
+     * Token injected with setTokenCache() without tenant id.
+     * Bound to this Client instance only, never shared with other instances.
+     *
+     * @var RegistryItem|null
+     */
+    private $instanceToken;
+
+    /**
+     * Webhook freshness window in seconds (0 = disabled), see setWebhookMaxAge()
+     *
+     * @var int
+     */
+    private $webhookMaxAge = 300;
+
+    /**
+     * Cause of the last token failure (no secrets), see describeTokenError()
+     *
+     * @var string
+     */
+    private $tokenError = '';
+
+    /**
+     * Public webhook URL used in the signature check, see setWebhookUrl()
+     *
+     * @var string|null
+     */
+    private $webhookUrl;
 
     /**
      * @var Stream
@@ -84,12 +115,17 @@ class Client
      * Set credentials
      *
      * @param string $clientId api client key
-     * @param string $clientSecret api client secret
+     * @param string|false|null $clientSecret api client secret (false / null when not configured)
      *
      * @return self
      */
     public function setCredential($clientId, $clientSecret)
     {
+        if ($this->clientId !== null && $this->clientId !== $clientId) {
+            // An injected token belongs to the previous credentials.
+            // A token injected before the first setCredential() is kept (PrestaShop module flow).
+            $this->instanceToken = null;
+        }
         $this->clientId = $clientId;
         $this->clientSecret = $clientSecret;
 
@@ -105,15 +141,90 @@ class Client
      */
     private function getToken($tenantId)
     {
+        $item = $this->getTokenItem($tenantId);
+
+        return $item === false ? false : $item->get();
+    }
+
+    /**
+     * Get the valid cached token of this client for a tenant, or request a new one
+     *
+     * @param string $tenantId tenantId
+     *
+     * @return false|RegistryItem
+     */
+    private function getTokenItem($tenantId)
+    {
+        if (
+            $this->instanceToken !== null
+            && $this->instanceToken->isHit()
+            && $this->instanceToken->isExpired() === false
+        ) {
+            return $this->instanceToken;
+        }
+
         $cache = Registry::getInstance();
-        if ($cache->hasItem('token')) {
+        $cacheKey = $this->getTokenCacheKey($tenantId);
+        if ($cache->hasItem($cacheKey)) {
             /** @var RegistryItem */
-            $tokenCache = $cache->getItem('token');
-            if ($tokenCache->isExpired() === false) {
-                return $tokenCache->get();
+            $tokenCache = $cache->getItem($cacheKey);
+            if ($tokenCache->isHit() && $tokenCache->isExpired() === false) {
+                return $tokenCache;
             }
         }
 
+        $this->tokenError = '';
+        $output = $this->requestToken($tenantId);
+        if ($output === false || empty($output['access_token']) === true) {
+            $this->tokenError = $this->describeTokenError($output);
+
+            return false;
+        }
+
+        $this->setTokenCache(
+            $output['access_token'],
+            (int) $output['expires_in'] + (new \DateTime())->getTimestamp(),
+            $tenantId
+        );
+
+        return $cache->getItem($cacheKey);
+    }
+
+    /**
+     * Backward compatibility (SDK <= 3.5): integrations read Registry::getItem('token')
+     * after sendRequest() to persist the token. This slot is now write-only for the SDK:
+     * it always holds the token used by the last request of this process, or nothing
+     * if that request had no valid token. The SDK never reads it.
+     *
+     * @deprecated will be removed in next major version
+     *
+     * @param RegistryItem|false $item
+     *
+     * @return void
+     */
+    private function exposeLegacyToken($item)
+    {
+        $cache = Registry::getInstance();
+        if ($item === false) {
+            $cache->deleteItem('token');
+
+            return;
+        }
+
+        $cache->getItem('token')
+            ->set($item->get())
+            ->expiresAt($item->getExpiredDate());
+    }
+
+    /**
+     * Call the OAuth token endpoint
+     *
+     * @param string $tenantId tenantId
+     *
+     * @return array<mixed>|false decoded token endpoint response
+     */
+    protected function requestToken($tenantId)
+    {
         $data['grant_type'] = 'client_credentials';
         $data['client_id'] = $this->clientId;
         $data['client_secret'] = $this->clientSecret;
@@ -131,38 +242,127 @@ class Client
 
         $result = curl_exec($ch);
         if (curl_errno($ch) !== 0) {
-            $info = curl_getinfo($ch);
+            // Cause kept for the ErrorResponse (no credential in a curl error message)
+            $this->tokenError = 'token endpoint unreachable (' . curl_error($ch) . ')';
+            curl_close($ch);
 
             return false;
         }
         curl_close($ch);
         $output = json_decode((string) $result, true);
-        if (empty($output['access_token']) === true) {
-            return false;
-        }
 
-        $this->setTokenCache(
-            $output['access_token'],
-            (int) $output['expires_in'] + (new \DateTime())->getTimestamp()
-        );
-
-        return $output['access_token'];
+        return is_array($output) ? $output : false;
     }
 
     /**
+     * Cause of a token failure, without secrets: only the AAD error code and its AADSTS number
+     * are kept (error_description may contain the application id)
+     *
+     * @param array<mixed>|false $output decoded token endpoint response
+     *
+     * @return string
+     */
+    private function describeTokenError($output)
+    {
+        if ($output === false) {
+            return $this->tokenError !== '' ? $this->tokenError : 'invalid token endpoint response';
+        }
+
+        $cause = isset($output['error']) && is_string($output['error'])
+            ? preg_replace('/[^a-z_]/', '', strtolower($output['error']))
+            : 'no access_token';
+        if (
+            isset($output['error_description']) && is_string($output['error_description'])
+            && preg_match('/AADSTS\d+/', $output['error_description'], $matches) === 1
+        ) {
+            $cause .= ' ' . $matches[0];
+        }
+
+        return 'token request rejected (' . $cause . ')';
+    }
+
+    /**
+     * Cache key of the token, bound to the tenant (sandbox / production) and the client id
+     *
+     * @param string $tenantId
+     *
+     * @return string
+     */
+    private function getTokenCacheKey($tenantId)
+    {
+        return 'token_' . hash('sha256', (string) $tenantId . '|' . (string) $this->clientId);
+    }
+
+    /**
+     * Store a token in cache.
+     *
+     * With $tenantId, the token is stored in the process cache, keyed by tenant and client id,
+     * and reused by any Client with the same credentials and environment.
+     * Without $tenantId (legacy calls), the token is bound to this Client instance only.
+     *
      * @param string $token
-     * @param int $expiration
+     * @param int $expiration timestamp
+     * @param string|null $tenantId tenant id (see AbstractRequest::getTenantId())
      *
      * @return void
      */
-    public function setTokenCache($token, $expiration)
+    public function setTokenCache($token, $expiration, $tenantId = null)
     {
         $expiration = (new \DateTime())->setTimestamp((int) $expiration);
-        $cache = Registry::getInstance();
-        $cache
-            ->getItem('token')
+
+        if ($tenantId === null) {
+            $this->instanceToken = new RegistryItem('token');
+            $item = $this->instanceToken;
+        } else {
+            $item = Registry::getInstance()->getItem($this->getTokenCacheKey($tenantId));
+        }
+
+        $item
             ->set($token)
             ->expiresAt($expiration);
+    }
+
+    /**
+     * Remove the cached token of this client for a tenant
+     *
+     * @param string $tenantId
+     *
+     * @return void
+     */
+    private function invalidateToken($tenantId)
+    {
+        $this->instanceToken = null;
+        Registry::getInstance()->deleteItem($this->getTokenCacheKey($tenantId));
+    }
+
+    /**
+     * Copy of the request with the headers to send.
+     * withHeader() clones and replaces: the caller's request is untouched
+     * and sending the same request twice never duplicates a header.
+     *
+     * @param AbstractRequest $request
+     * @param string $token
+     * @param mixed $additionnalHeaders
+     *
+     * @return AbstractRequest
+     *
+     * @throws InvalidArgumentException Invalid header names and/or values
+     */
+    protected function prepareRequest(AbstractRequest $request, $token, $additionnalHeaders = [])
+    {
+        $headers = array_merge(is_array($additionnalHeaders) ? $additionnalHeaders : [], [
+            'Content-Type' => 'application/json',
+            'Accept' => 'application/json',
+            'Authorization' => 'Bearer ' . $token,
+            'x-api-version' => $request->getApiVersion() ? $request->getApiVersion() : '2024-01-01',
+        ]);
+
+        $sentRequest = $request;
+        foreach ($headers as $name => $value) {
+            $sentRequest = $sentRequest->withHeader((string) $name, $value);
+        }
+
+        return $sentRequest;
     }
 
     /**
@@ -180,21 +380,19 @@ class Client
     public function sendRequest(AbstractRequest $request, $additionnalHeaders = [])
     {
         $tenantId = $request->getTenantId();
-        $token = $this->getToken($tenantId);
-        if ($token === false) {
-            return new ErrorResponse(401);
+        $tokenItem = $this->getTokenItem($tenantId);
+        $this->exposeLegacyToken($tokenItem);
+        if ($tokenItem === false) {
+            // The cause is kept (reason phrase and Error model title), e.g. an expired client secret
+            return new ErrorResponse(401, [], null, '1.1', 'Unable to get an OAuth token: ' . $this->tokenError);
         }
 
-        $headers = array_merge($additionnalHeaders, [
-            'Content-Type' => 'application/json',
-            'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $token,
-            'x-api-version' => $request->getApiVersion() ? $request->getApiVersion() : '2024-01-01',
-        ]);
-        $request->setHeaders($headers);
+        // The caller's request is never modified: the token only lives on this internal copy
+        $sentRequest = $this->prepareRequest($request, (string) $tokenItem->get(), $additionnalHeaders);
 
-        $response = $this->createResponse($request);
-        $options = $this->createOptions($request, $response);
+        $response = $this->createResponse($sentRequest);
+        $options = $this->createOptions($sentRequest, $response);
+        unset($sentRequest);
         $this->ch = curl_init();
 
         // Setup the cURL request
@@ -218,8 +416,14 @@ class Client
         }
         curl_close($this->ch);
 
-        // Get the response
-        return $response->getResponse();
+        $apiResponse = $response->getResponse();
+        if ($apiResponse->getStatusCode() === 401) {
+            // Token rejected by the API: do not serve it again
+            $this->invalidateToken($tenantId);
+            $this->exposeLegacyToken(false);
+        }
+
+        return $apiResponse;
     }
 
     /**
@@ -277,9 +481,8 @@ class Client
             if ($header === 'CONTENT-LENGTH') {
                 if (array_key_exists(CURLOPT_POSTFIELDS, $options)) {
                     $values = [strlen($options[CURLOPT_POSTFIELDS])];
-                }
-                // Force content length to '0' if body is empty
-                elseif (!array_key_exists(CURLOPT_READFUNCTION, $options)) {
+                } elseif (!array_key_exists(CURLOPT_READFUNCTION, $options)) {
+                    // Force content length to '0' if body is empty
                     $values = [0];
                 }
             }
@@ -440,6 +643,62 @@ class Client
     }
 
     /**
+     * Exact public URL of this webhook, as sent to Younited when the payment was created
+     * (scheme, host, path and query, e.g. https://shop.example/module/younitedpay/notification?id_cart=12).
+     * Used in the signature check instead of a URL rebuilt from $_SERVER, which is wrong behind
+     * a TLS-terminating proxy and depends on the client-controlled Host header.
+     * null: legacy reconstruction from $_SERVER (deprecated).
+     *
+     * @param string|null $url
+     *
+     * @return self
+     */
+    public function setWebhookUrl($url)
+    {
+        $this->webhookUrl = ($url === null || $url === '') ? null : (string) $url;
+
+        return $this;
+    }
+
+    /**
+     * Maximum age, in seconds, of an accepted webhook (both directions, to tolerate clock skew).
+     * 0 disables the check (not recommended: signed webhooks can then be replayed forever).
+     *
+     * @param int $seconds
+     *
+     * @return self
+     */
+    public function setWebhookMaxAge($seconds)
+    {
+        $this->webhookMaxAge = max(0, (int) $seconds);
+
+        return $this;
+    }
+
+    /**
+     * Webhook datetime header (signed) within the accepted window.
+     * A datetime without timezone is read as UTC.
+     *
+     * @param string $datetime
+     *
+     * @return bool
+     */
+    private function isWebhookDatetimeFresh($datetime)
+    {
+        if ($this->webhookMaxAge === 0) {
+            return true;
+        }
+
+        try {
+            $date = new \DateTime($datetime, new \DateTimeZone('UTC'));
+        } catch (\Exception $e) {
+            return false;
+        }
+
+        return abs(time() - $date->getTimestamp()) <= $this->webhookMaxAge;
+    }
+
+    /**
      * Retrieve a callback request from API
      *
      * @param bool $isLegacy - Change behaviour depending old / new API
@@ -465,7 +724,14 @@ class Client
         $message = DefaultResponse::getInstance(CallbackResponse::class)->withBody($body);
 
         $response = (new ResponseBuilder($message))->getResponse();
-        $headers = $this->get_apache_nginx_headers();
+
+        // Fail closed: an HMAC computed with an empty key can be forged by anyone.
+        // false / null (unset configuration) must not be coerced to ''.
+        if (is_string($this->clientSecret) === false || $this->clientSecret === '') {
+            return $response->withStatus(401, 'Webhook secret not configured');
+        }
+
+        $headers = $this->getApacheNginxHeaders();
 
         $headerSignatureRequest = '';
         $headerDatetimeRequest = '';
@@ -477,7 +743,10 @@ class Client
             $headerSignatureRequest = $headers['X-YC-SIGNATURE-256'];
             $headerDatetimeRequest = $headers['X-YC-DATETIME'];
         } else {
-            if (isset($headers['X-YOUNITED-HMACSHA256-SIGNATURE']) === false || isset($headers['X-YOUNITED-DATETIME']) === false) {
+            if (
+                isset($headers['X-YOUNITED-HMACSHA256-SIGNATURE']) === false
+                || isset($headers['X-YOUNITED-DATETIME']) === false
+            ) {
                 return $response->withStatus(401, 'No Signature or Datetime header');
             }
 
@@ -489,7 +758,12 @@ class Client
             return $response->withStatus(401, 'Signature or Datetime header empty');
         }
 
-        $currentWebhookUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http') . "://$_SERVER[HTTP_HOST]$_SERVER[REQUEST_URI]";
+        // Signed URL: the one given by the integration (setWebhookUrl()), else rebuilt from the request
+        // (legacy: wrong behind a TLS-terminating proxy, and HTTP_HOST is client-controlled)
+        $currentWebhookUrl = $this->webhookUrl !== null
+            ? $this->webhookUrl
+            : (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
+                . "://$_SERVER[HTTP_HOST]$_SERVER[REQUEST_URI]";
         $payload = file_get_contents('php://input');
 
         $hashData = implode('|', [
@@ -500,8 +774,13 @@ class Client
 
         $expectedSignature = hash_hmac('sha256', $hashData, $this->clientSecret);
 
-        if ($headerSignatureRequest !== $expectedSignature) {
+        if (hash_equals($expectedSignature, strtolower((string) $headerSignatureRequest)) === false) {
             return $response->withStatus(401, 'Hash not accepted.');
+        }
+
+        // Checked after the signature: this message always means an authentic but too old (or replayed) webhook
+        if ($this->isWebhookDatetimeFresh((string) $headerDatetimeRequest) === false) {
+            return $response->withStatus(401, 'Stale webhook timestamp');
         }
 
         if (null !== $response->getBody()) {
@@ -516,7 +795,7 @@ class Client
      *
      * @return string[] $headers
      */
-    private function get_apache_nginx_headers()
+    private function getApacheNginxHeaders()
     {
         $headers = [];
 

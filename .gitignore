@@ -2,3 +2,8 @@
 .php-cs-fixer.cache
 composer.lock
 index.php
+# Local scratch / test scripts: may contain credentials (SD-005)
+test-*.php
+*.local.php
+.env
+.env.*

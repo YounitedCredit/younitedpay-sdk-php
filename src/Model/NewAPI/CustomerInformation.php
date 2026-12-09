@@ -203,7 +203,7 @@ class CustomerInformation extends AbstractModel implements JsonSerializable
 
         if (is_string($birthDate) === true && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthDate)) {
             throw new InvalidArgumentException(
-                'Birth Date must be a string in the date format Y-m-d - ' . $birthDate
+                'Birth Date must be a string in the date format Y-m-d.'
             );
         }
 
@@ -213,7 +213,8 @@ class CustomerInformation extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'Birth Date must be an instance of ' .  DateTime::class . ' or null but ' . get_class($birthDate) . ' is given.'
+            'Birth Date must be an instance of ' .  DateTime::class . ', a string or null but '
+                . (is_object($birthDate) ? get_class($birthDate) : gettype($birthDate)) . ' is given.'
         );
     }
 
@@ -242,7 +243,8 @@ class CustomerInformation extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'Postal Address must be an instance of ' .  PostalAddress::class . ' or null but ' . get_class($postalAddress) . ' is given.'
+            'Postal Address must be an instance of ' .  PostalAddress::class . ' or null but '
+                . get_class($postalAddress) . ' is given.'
         );
     }
 }

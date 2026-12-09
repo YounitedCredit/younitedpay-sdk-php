@@ -233,7 +233,8 @@ class Contract extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'Merchant Order Context must be an instance of ' . MerchantContext::class . ' but ' . get_class($merchantOrderContext) . ' is given.'
+            'Merchant Order Context must be an instance of ' . MerchantContext::class . ' but '
+                . get_class($merchantOrderContext) . ' is given.'
         );
     }
 }

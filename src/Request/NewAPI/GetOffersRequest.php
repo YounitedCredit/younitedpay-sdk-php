@@ -56,9 +56,12 @@ class GetOffersRequest extends AbstractRequest
             if (false === empty($body->getMaturityList())) {
                 $queryParameters[] = 'Maturity.List=' . urlencode($body->getMaturityList());
             } else {
-                $queryParameters[] = 'Maturity.Range.Min=' . (empty($body->getMaturityRangeMin()) ? 24 : $body->getMaturityRangeMin());
-                $queryParameters[] = 'Maturity.Range.Step=' . (empty($body->getMaturityRangeStep()) ? 1 : $body->getMaturityRangeStep());
-                $queryParameters[] = 'Maturity.Range.Max=' . (empty($body->getMaturityRangeMax()) ? 48 : $body->getMaturityRangeMax());
+                $rangeMin = $body->getMaturityRangeMin();
+                $rangeStep = $body->getMaturityRangeStep();
+                $rangeMax = $body->getMaturityRangeMax();
+                $queryParameters[] = 'Maturity.Range.Min=' . (empty($rangeMin) ? 24 : $rangeMin);
+                $queryParameters[] = 'Maturity.Range.Step=' . (empty($rangeStep) ? 1 : $rangeStep);
+                $queryParameters[] = 'Maturity.Range.Max=' . (empty($rangeMax) ? 48 : $rangeMax);
             }
 
             $queryParameters = implode('&', $queryParameters);

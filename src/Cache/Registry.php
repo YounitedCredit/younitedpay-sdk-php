@@ -23,7 +23,7 @@ class Registry
     /**
      * @var Registry Instance of this class
      */
-    private static $_instance = null;
+    private static $instance = null;
 
     /**
      * @var array<RegistryItem>
@@ -37,11 +37,11 @@ class Registry
      */
     public static function getInstance()
     {
-        if (self::$_instance === null) {
-            self::$_instance = new Registry();
+        if (self::$instance === null) {
+            self::$instance = new Registry();
         }
 
-        return self::$_instance;
+        return self::$instance;
     }
 
     /**

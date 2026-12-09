@@ -86,7 +86,8 @@ class GetOffersAdapter extends AbstractAdapter
             $model->setMaturityList($this->maturityList);
 
             return $model;
-        } elseif (false === empty($this->maturityRangeMin)
+        } elseif (
+            false === empty($this->maturityRangeMin)
             && false === empty($this->maturityRangeStep)
             && false === empty($this->maturityRangeMax)
         ) {

@@ -127,7 +127,8 @@ class TechnicalInformation extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'Webhook Notification Api Version must be a string but ' . gettype($webhookNotificationApiVersion) . ' is given.'
+            'Webhook Notification Api Version must be a string but ' . gettype($webhookNotificationApiVersion)
+                . ' is given.'
         );
     }
 }

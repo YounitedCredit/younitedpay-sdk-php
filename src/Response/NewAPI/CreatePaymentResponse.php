@@ -27,10 +27,21 @@ use YounitedPaySDK\Response\AbstractResponse;
 class CreatePaymentResponse extends AbstractResponse
 {
     /**
+     * {@inheritdoc}
+     */
+    protected $errorModelClass = Error::class;
+
+    /**
      * @inheritDoc
      */
     public function getModel()
     {
+        // Status first: an error with an empty body must not look like an empty success
+        $error = $this->getErrorModel();
+        if ($error !== false) {
+            return $error;
+        }
+
         $content = (string) $this->stream;
         if (empty($content) === true) {
             return new ArrayCollection();
@@ -43,10 +54,6 @@ class CreatePaymentResponse extends AbstractResponse
         }
         if (empty($output) === true) {
             return new ArrayCollection();
-        }
-
-        if ($this->getStatusCode() < 200 || $this->getStatusCode() > 299) {
-            return (new Error())->hydrate($output);
         }
 
         return new ArrayCollection($output);

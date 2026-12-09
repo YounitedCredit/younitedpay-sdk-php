@@ -127,7 +127,8 @@ class MerchantContext extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'Sales Clerk Contact Email Address must be a string or null but ' . gettype($salesClerkContactEmailAddress) . ' is given.'
+            'Sales Clerk Contact Email Address must be a string or null but ' . gettype($salesClerkContactEmailAddress)
+                . ' is given.'
         );
     }
 }

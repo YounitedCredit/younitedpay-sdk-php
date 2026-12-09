@@ -37,16 +37,21 @@ class Webhook
     private $errorResponse;
 
     /**
-     * @param  string $clientSecret
+     * @param  string|false|null $clientSecret webhook secret; empty, false or null is rejected (401)
+     * @param  int $maxAge maximum age of the webhook in seconds (0 disables the check), see Client::setWebhookMaxAge()
+     * @param  string|null $webhookUrl exact public URL sent to Younited for this payment, see Client::setWebhookUrl()
+     *                                 (recommended; null: rebuilt from $_SERVER)
      * @return void
      */
-    public function __construct($clientSecret)
+    public function __construct($clientSecret, $maxAge = 300, $webhookUrl = null)
     {
         $this->errorResponse = false;
 
         /** @var CallbackResponse $response */
         $response = (new Client())
             ->setCredential('', $clientSecret)
+            ->setWebhookMaxAge($maxAge)
+            ->setWebhookUrl($webhookUrl)
             ->retrieveCallbackResponse(false);
 
         if ($response->getStatusCode() === 401) {
@@ -97,6 +102,6 @@ class Webhook
         if ($this->errorResponse === false) {
             return false;
         }
-        return $this->errorResponse->getStatusCode() . ' - '. $this->errorResponse->getReasonPhrase();
+        return $this->errorResponse->getStatusCode() . ' - ' . $this->errorResponse->getReasonPhrase();
     }
 }

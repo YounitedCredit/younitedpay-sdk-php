@@ -20,6 +20,7 @@ namespace YounitedpaySdk\Model\NewAPI;
 
 use JsonSerializable;
 use YounitedPaySDK\Model\AbstractModel;
+
 class Installment extends AbstractModel implements JsonSerializable
 {
     /**

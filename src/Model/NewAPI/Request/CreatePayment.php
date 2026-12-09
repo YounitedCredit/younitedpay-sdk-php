@@ -35,6 +35,13 @@ class CreatePayment extends AbstractModel implements JsonSerializable
     // PROPERTIES
 
     /**
+     * Requested amount and maturity of the personal loan (POST /payments/personal-loan, CreatePaymentAdapter)
+     *
+     * @var LoanRequest|null
+     */
+    private $loanRequest;
+
+    /**
      * @var BasketDescription
      */
     private $basketDescription;
@@ -79,7 +86,62 @@ class CreatePayment extends AbstractModel implements JsonSerializable
      */
     private $installmentCount;
 
+    /**
+     * Fields sent only when they are set: loanRequest belongs to POST /payments/personal-loan,
+     * paymentType / purchaseAmount / installmentCount to POST /payments (PostPaymentAdapter).
+     * The API refuses a null paymentType on the personal-loan endpoint.
+     *
+     * @var string[]
+     */
+    private static $optionalFields = ['loanRequest', 'paymentType', 'purchaseAmount', 'installmentCount'];
+
+    /**
+     * @return array<mixed>
+     */
+    #[\ReturnTypeWillChange]
+    public function jsonSerialize()
+    {
+        $data = parent::jsonSerialize();
+        foreach (self::$optionalFields as $field) {
+            if (array_key_exists($field, $data) && null === $data[$field]) {
+                unset($data[$field]);
+            }
+        }
+
+        return $data;
+    }
+
     // GETTERS & SETTERS
+
+    /**
+     * Get Loan Request
+     *
+     * @return LoanRequest|null
+     */
+    public function getLoanRequest()
+    {
+        return $this->loanRequest;
+    }
+
+    /**
+     * Set Loan Request
+     *
+     * @param LoanRequest $loanRequest
+     *
+     * @return self
+     */
+    public function setLoanRequest($loanRequest)
+    {
+        if ($loanRequest instanceof LoanRequest) {
+            $this->loanRequest = $loanRequest;
+
+            return $this;
+        }
+
+        throw new InvalidArgumentException(
+            'Loan Request must be an instance of ' . LoanRequest::class . ' but ' . gettype($loanRequest) . ' is given.'
+        );
+    }
 
     /**
      * Get Basket Description
@@ -106,7 +168,8 @@ class CreatePayment extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'Basket Description must be an instance of ' . BasketDescription::class . ' but ' . get_class($basketDescription) . ' is given.'
+            'Basket Description must be an instance of ' . BasketDescription::class . ' but '
+                . get_class($basketDescription) . ' is given.'
         );
     }
 
@@ -135,7 +198,8 @@ class CreatePayment extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'Merchant Context must be an instance of ' . MerchantContext::class . ' but ' . get_class($merchantContext) . ' is given.'
+            'Merchant Context must be an instance of ' . MerchantContext::class . ' but ' . get_class($merchantContext)
+                . ' is given.'
         );
     }
 
@@ -164,7 +228,8 @@ class CreatePayment extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'Technical Information must be an instance of ' . TechnicalInformation::class . ' but ' . get_class($technicalInformation) . ' is given.'
+            'Technical Information must be an instance of ' . TechnicalInformation::class . ' but '
+                . get_class($technicalInformation) . ' is given.'
         );
     }
 
@@ -193,7 +258,8 @@ class CreatePayment extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'Customer Information must be an instance of ' . CustomerInformation::class . ' but ' . get_class($customerInformation) . ' is given.'
+            'Customer Information must be an instance of ' . CustomerInformation::class . ' but '
+                . get_class($customerInformation) . ' is given.'
         );
     }
 
@@ -222,7 +288,8 @@ class CreatePayment extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'Risk Insights must be an instance of ' . RiskInsights::class . ' but ' . get_class($riskInsights) . ' is given.'
+            'Risk Insights must be an instance of ' . RiskInsights::class . ' but ' . get_class($riskInsights)
+                . ' is given.'
         );
     }
 
@@ -251,7 +318,8 @@ class CreatePayment extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'Custom Experience must be an instance of ' . CustomExperience::class . ' but ' . get_class($customExperience) . ' is given.'
+            'Custom Experience must be an instance of ' . CustomExperience::class . ' but '
+                . get_class($customExperience) . ' is given.'
         );
     }
 

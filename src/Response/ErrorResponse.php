@@ -28,8 +28,9 @@ class ErrorResponse extends AbstractResponse
      */
     public function getModel()
     {
-        $model = new Error();
+        // Title = reason phrase (e.g. the token failure cause), status = status code
+        $model = $this->getErrorModel(false);
 
-        return $model;
+        return $model !== false ? $model : new Error();
     }
 }

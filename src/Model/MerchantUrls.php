@@ -160,7 +160,8 @@ class MerchantUrls extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'On Application Succeeded Redirect Url must be a string but ' . gettype($onApplicationSucceededRedirectUrl) . ' is given.'
+            'On Application Succeeded Redirect Url must be a string but ' . gettype($onApplicationSucceededRedirectUrl)
+                . ' is given.'
         );
     }
 
@@ -189,7 +190,8 @@ class MerchantUrls extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'On Application Failed Redirect Url must be a string but ' . gettype($onApplicationFailedRedirectUrl) . ' is given.'
+            'On Application Failed Redirect Url must be a string but ' . gettype($onApplicationFailedRedirectUrl)
+                . ' is given.'
         );
     }
 }

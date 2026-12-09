@@ -51,16 +51,20 @@ class CancelPaymentRequest extends AbstractRequest
     public function setModel(AbstractModel $body)
     {
         if ($body instanceof CancelPayment) {
-            $this->requestTarget = str_replace(
-                '{id}',
-                urlencode($body->getId()),
-                $this->requestTarget
-            );
             return parent::setModel($body);
         }
 
         throw new InvalidArgumentException(
             'Body must be an instance of ' .  CancelPayment::class . ' but ' . get_class($body) . ' is given.'
         );
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    protected function resolveRequestTarget(AbstractModel $body)
+    {
+        /** @var CancelPayment $body */
+        return $this->fillRequestTarget('{id}', $body->getId());
     }
 }
