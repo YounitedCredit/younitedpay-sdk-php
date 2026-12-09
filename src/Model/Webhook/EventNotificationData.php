@@ -287,7 +287,7 @@ class EventNotificationData extends AbstractModel
         }
 
         throw new InvalidArgumentException(
-        'Amount must be a float, integer or null but ' . gettype($amount) . ' is given.'
+            'Amount must be a float, integer or null but ' . gettype($amount) . ' is given.'
         );
     }
 

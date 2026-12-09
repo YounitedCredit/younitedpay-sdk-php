@@ -3,7 +3,7 @@
   "description": "younited pay API SDK",
   "homepage": "https://docs.younited.com/",
   "license": "AFL-3.0",
-  "version": "3.5",
+  "version": "3.5.1",
   "authors": [
       {
           "name": "202 ecommerce",
@@ -36,7 +36,7 @@
   },
   "autoload-dev": {
       "psr-4": {
-          "Tests\\": "tests/"
+          "Tests\\": ".202/tests/"
       }
   }
 }

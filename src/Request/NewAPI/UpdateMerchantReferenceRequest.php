@@ -51,19 +51,24 @@ class UpdateMerchantReferenceRequest extends AbstractRequest
     public function setModel(AbstractModel $body)
     {
         if ($body instanceof UpdateMerchantReference) {
-            $this->requestTarget = str_replace(
-                '{paymentId}',
-                urlencode($body->getPaymentId()),
-                $this->requestTarget
-            );
+            // Copy: the caller's model is not modified
+            $model = clone $body;
+            $model->setIgnoredProperties('paymentId');
 
-            $body->setIgnoredProperties('paymentId');
-
-            return parent::setModel($body);
+            return parent::setModel($model);
         }
 
         throw new InvalidArgumentException(
             'Body must be an instance of ' .  UpdateMerchantReference::class . ' but ' . get_class($body) . ' is given.'
         );
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    protected function resolveRequestTarget(AbstractModel $body)
+    {
+        /** @var UpdateMerchantReference $body */
+        return $this->fillRequestTarget('{paymentId}', $body->getPaymentId());
     }
 }

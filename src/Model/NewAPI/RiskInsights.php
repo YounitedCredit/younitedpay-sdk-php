@@ -64,7 +64,8 @@ class RiskInsights extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'Customer Segmentation Code must be a string or null but ' . gettype($customerSegmentationCode) . ' is given.'
+            'Customer Segmentation Code must be a string or null but ' . gettype($customerSegmentationCode)
+                . ' is given.'
         );
     }
 

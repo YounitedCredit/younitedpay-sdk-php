@@ -12,11 +12,10 @@ parameters:
     level: max
 
     # https://phpstan.org/config-reference#analysed-files
-    # Note that I have put my configuraiton file in the "./configuration" directory
-    # if you have yours at the root of your project remove the "../"
+    # Paths are relative to this file (.202/)
     paths:
         - ../src
-        - ../tests
+        - tests
 
     # https://phpstan.org/config-reference#vague-typehints
     checkMissingIterableValueType: true
@@ -37,4 +36,5 @@ parameters:
     # I don't use the Symfony PHPUnit bridge in this project, but if you do, you
     # probably will have to add the following bootstrap file:
     bootstrapFiles:
-        - %rootDir%/../../../vendor/autoload.php
+        # Relative to this file, so it works whichever PHPStan binary runs (vendor or global)
+        - ../vendor/autoload.php

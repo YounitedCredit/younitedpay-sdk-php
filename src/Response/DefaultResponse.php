@@ -41,19 +41,23 @@ class DefaultResponse extends AbstractResponse
      */
     public function getModel()
     {
+        // Status first: an error with an empty body must not look like an empty success.
+        // The raw body may contain customer data: it stays available through getBody() only,
+        // so that an integration logs it deliberately
+        $error = $this->getErrorModel(false);
+        if ($error !== false) {
+            return $error->setErrors([$this->getReasonPhrase()]);
+        }
+
         $content = (string) $this->stream;
         if (empty($content) === true) {
             return new ArrayCollection();
         }
 
-        if ($this->getStatusCode() < 200 || $this->getStatusCode() > 299) {
-            return (new Error())->hydrate(['errors' => [$this->getReasonPhrase(), $content]]);
-        }
-
         $output = json_decode($content, true);
         if (JSON_ERROR_NONE !== json_last_error()) {
             throw new InvalidArgumentException(
-                'Response: ' . $content . ' -json_decode error: ' . json_last_error_msg()
+                'Response body is not valid JSON: ' . json_last_error_msg()
             );
         }
         if (empty($output) === true) {

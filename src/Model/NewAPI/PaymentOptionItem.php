@@ -20,7 +20,7 @@ use InvalidArgumentException;
 use JsonSerializable;
 use YounitedPaySDK\Model\AbstractModel;
 use YounitedpaySdk\Model\NewAPI\Installment;
-    
+
 /**
  * Offer Item Model Class
  */
@@ -210,7 +210,9 @@ class PaymentOptionItem extends AbstractModel implements JsonSerializable
             return $this;
         }
 
-        throw new InvalidArgumentException('Monthly Installment Amount must be a decimal value greater than or equal to 1.');
+        throw new InvalidArgumentException(
+            'Monthly Installment Amount must be a decimal value greater than or equal to 1.'
+        );
     }
 
     /**
@@ -266,7 +268,9 @@ class PaymentOptionItem extends AbstractModel implements JsonSerializable
             return $this;
         }
 
-        throw new InvalidArgumentException('Maturity In Months must be an int but ' . gettype($maturityInMonths) . ' is given.');
+        throw new InvalidArgumentException(
+            'Maturity In Months must be an int but ' . gettype($maturityInMonths) . ' is given.'
+        );
     }
 
     /**
@@ -330,7 +334,7 @@ class PaymentOptionItem extends AbstractModel implements JsonSerializable
     /**
      * Set the value of type
      *
-     * @param   string  $type  
+     * @param   string  $type
      *
      * @return  self
      */
@@ -354,7 +358,7 @@ class PaymentOptionItem extends AbstractModel implements JsonSerializable
     /**
      * Set the value of installmentDetails
      *
-     * @param   Installment[]  $installmentDetails  
+     * @param   Installment[]  $installmentDetails
      *
      * @return  self
      */

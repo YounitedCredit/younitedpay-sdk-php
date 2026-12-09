@@ -100,12 +100,13 @@ class PostPaymentAdapter extends AbstractAdapter
                     'firstName' => 'personalInformation.firstName',
                     'lastName' => 'personalInformation.lastName',
                     'emailAddress' => 'personalInformation.emailAddress',
-                    'mobilePhoneNumber' => 'personalInformation.mobilePhoneNumber',
+                    'mobilePhoneNumber' => 'personalInformation.cellPhoneNumber',
                     'birthDate' => 'personalInformation.birthDate',
                     'postalAddress' => [
                         'className' => 'PostalAddress',
                         'properties' => [
-                            'addressLine1' => 'personalInformation.address.streetNumber+personalInformation.address.streetName',
+                            'addressLine1' =>
+                                'personalInformation.address.streetNumber+personalInformation.address.streetName',
                             'addressLine2' => 'personalInformation.address.additionalAddress',
                             'city' => 'personalInformation.address.city',
                             'postalCode' => 'personalInformation.address.postalCode',
@@ -190,7 +191,8 @@ class PostPaymentAdapter extends AbstractAdapter
     {
         if (($request instanceof InitializeContractRequest) === false) {
             throw new InvalidArgumentException(
-                'Request be an instance of ' .  InitializeContractRequest::class . ' but ' . get_class($request) . ' is given.'
+                'Request be an instance of ' .  InitializeContractRequest::class . ' but ' . get_class($request)
+                    . ' is given.'
             );
         }
 
@@ -231,7 +233,8 @@ class PostPaymentAdapter extends AbstractAdapter
         }
 
         throw new InvalidArgumentException(
-            'Technical Information must be an instance of ' . TechnicalInformation::class . ' but ' . get_class($technicalInformation) . ' is given.'
+            'Technical Information must be an instance of ' . TechnicalInformation::class . ' but '
+                . get_class($technicalInformation) . ' is given.'
         );
     }
 
@@ -250,7 +253,8 @@ class PostPaymentAdapter extends AbstractAdapter
         }
 
         throw new InvalidArgumentException(
-            'Risk Insights must be an instance of ' . RiskInsights::class . ' but ' . get_class($riskInsights) . ' is given.'
+            'Risk Insights must be an instance of ' . RiskInsights::class . ' but ' . get_class($riskInsights)
+                . ' is given.'
         );
     }
 
@@ -269,7 +273,8 @@ class PostPaymentAdapter extends AbstractAdapter
         }
 
         throw new InvalidArgumentException(
-            'Custom Experience must be an instance of ' . CustomExperience::class . ' but ' . get_class($customExperience) . ' is given.'
+            'Custom Experience must be an instance of ' . CustomExperience::class . ' but '
+                . get_class($customExperience) . ' is given.'
         );
     }
 

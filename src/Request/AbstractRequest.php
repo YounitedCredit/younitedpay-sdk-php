@@ -56,11 +56,21 @@ abstract class AbstractRequest implements JsonSerializable
     private $isSandbox = false;
 
     /**
+     * Request target as declared by the class (may contain placeholders such as {id}).
+     * Never modified: setModel() resolves the placeholders on the clone only.
+     *
+     * @var string|null
+     */
+    private $requestTargetTemplate;
+
+    /**
      * @param array<string> $headers Request headers
      * @param string $version protocol version
      */
     public function __construct(array $headers = [], $version = '1.1')
     {
+        $this->requestTargetTemplate = $this->requestTarget;
+
         if ($this->getApiVersion() !== '2024-01-01') {
             $this->uri = new NewProductionUri();
         } else {
@@ -152,6 +162,8 @@ abstract class AbstractRequest implements JsonSerializable
             );
         }
         $new = clone $this;
+        // Resolved from the immutable template: reusing this request for another id targets that id
+        $new->requestTarget = $this->resolveRequestTarget($body);
 
         if ($this->getApiVersion() !== '2024-01-01') {
             $new->uri = $new->isSandbox === false ? new NewProductionUri() : new NewSandboxUri();
@@ -160,13 +172,45 @@ abstract class AbstractRequest implements JsonSerializable
         }
 
         $new->uri = $new->uri
-            ->withPath($new->uri->getPath() . $this->requestTarget)
+            ->withPath($new->uri->getPath() . $new->requestTarget)
             ->withQuery($this->uri->getQuery())
             ->withFragment($this->uri->getFragment());
         $new->updateHostFromUri();
         $new->stream = Stream::create((string) $json);
 
         return $new;
+    }
+
+    /**
+     * Request target for the given model. Override to fill placeholders with fillRequestTarget().
+     *
+     * @param AbstractModel $body
+     *
+     * @return string|null
+     */
+    protected function resolveRequestTarget(AbstractModel $body)
+    {
+        return $this->requestTargetTemplate;
+    }
+
+    /**
+     * Template with the placeholder replaced by the url-encoded value
+     *
+     * @param string $placeholder e.g. '{id}'
+     * @param mixed $value
+     *
+     * @return string
+     *
+     * @throws \InvalidArgumentException Empty value
+     */
+    protected function fillRequestTarget($placeholder, $value)
+    {
+        $value = (string) $value;
+        if ($value === '') {
+            throw new \InvalidArgumentException(trim($placeholder, '{}') . ' must not be empty.');
+        }
+
+        return str_replace($placeholder, rawurlencode($value), (string) $this->requestTargetTemplate);
     }
 
     /**
@@ -185,6 +229,29 @@ abstract class AbstractRequest implements JsonSerializable
     #[\ReturnTypeWillChange]
     public function jsonSerialize()
     {
-        return get_object_vars($this);
+        $vars = get_object_vars($this);
+        // Headers may carry credentials (Authorization): never serialized
+        unset($vars['headers'], $vars['headerNames']);
+
+        return $vars;
+    }
+
+    /**
+     * var_dump() / print_r(): the Authorization header value is redacted
+     *
+     * @return array<mixed>
+     */
+    public function __debugInfo()
+    {
+        $vars = get_object_vars($this);
+        if (isset($vars['headers']) && is_array($vars['headers'])) {
+            foreach ($vars['headers'] as $name => $values) {
+                if (strtolower((string) $name) === 'authorization') {
+                    $vars['headers'][$name] = ['[REDACTED]'];
+                }
+            }
+        }
+
+        return $vars;
     }
 }

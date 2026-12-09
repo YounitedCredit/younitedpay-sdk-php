@@ -1,0 +1,10 @@
+# Gitleaks configuration (SD-005): default rules + Entra ID (Azure AD) client secrets
+[extend]
+useDefault = true
+
+[[rules]]
+id = "entra-id-client-secret"
+description = "Microsoft Entra ID (Azure AD) client secret"
+regex = '''(?:^|[^A-Za-z0-9_~.-])([A-Za-z0-9_~.-]{3}[0-9]Q~[A-Za-z0-9_~.-]{31,34})(?:$|[^A-Za-z0-9_~.-])'''
+secretGroup = 1
+keywords = ["q~"]

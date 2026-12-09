@@ -29,10 +29,21 @@ use YounitedPaySDK\Response\AbstractResponse;
 class GetPaymentOptionsResponse extends AbstractResponse
 {
     /**
+     * {@inheritdoc}
+     */
+    protected $errorModelClass = Error::class;
+
+    /**
      * @inherit
      */
     public function getModel()
     {
+        // Status first: an error with an empty body must not look like an empty success
+        $error = $this->getErrorModel();
+        if ($error !== false) {
+            return $error;
+        }
+
         $content = (string) $this->stream;
         if (empty($content) === true) {
             return new ArrayCollection();
@@ -46,17 +57,16 @@ class GetPaymentOptionsResponse extends AbstractResponse
             return new ArrayCollection();
         }
 
-        if ($this->getStatusCode() < 200 || $this->getStatusCode() > 299) {
-            return (new Error())->hydrate($output);
-        }
-
         $offers = new ArrayCollection($output);
         $collection = [];
         foreach ($offers as $key => $value) {
-            $detailsSection = $value['type'] === 'SplitPayment' ? $value['splitPaymentDetails'] : $value['personalLoanDetails'];
+            $detailsSection = $value['type'] === 'SplitPayment'
+                ? $value['splitPaymentDetails']
+                : $value['personalLoanDetails'];
+            $downPaymentAmount = isset($detailsSection['downPaymentAmount']) ? $detailsSection['downPaymentAmount'] : 0;
             $item = (new PaymentOptionItem())
                 ->setType((string) $value['type'])
-                ->setDownPaymentAmount((float) (isset($detailsSection['downPaymentAmount']) ? $detailsSection['downPaymentAmount'] : 0))
+                ->setDownPaymentAmount((float) $downPaymentAmount)
                 ->setRequestedAmount((float) $value['purchaseAmount'])
                 ->setAnnualPercentageRate((float) ($detailsSection['loanDetails']['annualPercentageRate'] * 100))
                 ->setAnnualDebitRate((float) ($detailsSection['loanTerms']['interestRate'] * 100))
@@ -68,7 +78,7 @@ class GetPaymentOptionsResponse extends AbstractResponse
             if ($value['type'] === 'SplitPayment') {
                 if (isset($detailsSection['installments'])) {
                     $installments = [];
-                    foreach($detailsSection['installments'] as $oneInstallment) {
+                    foreach ($detailsSection['installments'] as $oneInstallment) {
                         $installments[] = (new Installment())
                             ->setDueDate((string) $oneInstallment['dueDate'])
                             ->setFeeAmount((float) $oneInstallment['feeAmount'])

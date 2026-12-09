@@ -109,7 +109,8 @@ class InitializeContract extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'Personal Information must be an instance of ' . PersonalInformation::class . ' but ' . get_class($personalInformation) . ' is given.'
+            'Personal Information must be an instance of ' . PersonalInformation::class . ' but '
+                . get_class($personalInformation) . ' is given.'
         );
     }
 
@@ -167,7 +168,8 @@ class InitializeContract extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'Merchant Urls must be an instance of ' . MerchantUrls::class . ' but ' . get_class($merchantUrls) . ' is given.'
+            'Merchant Urls must be an instance of ' . MerchantUrls::class . ' but ' . get_class($merchantUrls)
+                . ' is given.'
         );
     }
 
@@ -196,7 +198,8 @@ class InitializeContract extends AbstractModel implements JsonSerializable
         }
 
         throw new InvalidArgumentException(
-            'Merchant Order Context must be an instance of ' . MerchantOrderContext::class . ' but ' . get_class($merchantOrderContext) . ' is given.'
+            'Merchant Order Context must be an instance of ' . MerchantOrderContext::class . ' but '
+                . get_class($merchantOrderContext) . ' is given.'
         );
     }
 }

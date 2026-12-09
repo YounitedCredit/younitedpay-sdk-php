@@ -51,16 +51,20 @@ class GetPaymentIdRequest extends AbstractRequest
     public function setModel(AbstractModel $body)
     {
         if ($body instanceof GetPaymentId) {
-            $this->requestTarget = str_replace(
-                '{contractReference}',
-                urlencode($body->getContractReference()),
-                $this->requestTarget
-            );
             return parent::setModel($body);
         }
 
         throw new InvalidArgumentException(
             'Body must be an instance of ' .  GetPaymentId::class . ' but ' . get_class($body) . ' is given.'
         );
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    protected function resolveRequestTarget(AbstractModel $body)
+    {
+        /** @var GetPaymentId $body */
+        return $this->fillRequestTarget('{contractReference}', $body->getContractReference());
     }
 }

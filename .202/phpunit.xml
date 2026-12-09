@@ -7,7 +7,7 @@
 >
   <coverage>
     <include>
-      <directory>.</directory>
+      <directory>../src</directory>
     </include>
     <report>
     </report>
